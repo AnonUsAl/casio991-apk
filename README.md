@@ -42,6 +42,12 @@ APK 里内置了完整的站点、模拟内核（`casioemu_web.wasm`，425 KB）
 
 前往 [**Releases**][releases] 下载最新 `fx991cnx.apk`，传到手机安装（需允许「安装未知来源应用」）。
 
+或用永远指向最新版的稳定直链：
+
+```
+https://github.com/AnonUsAl/casio991-apk/releases/latest/download/fx991cnx.apk
+```
+
 或者用 adb：
 
 ```bash
