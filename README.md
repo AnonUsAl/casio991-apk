@@ -10,6 +10,7 @@
 [![Android][badge-android]][releases]
 [![Offline][badge-offline]][releases]
 [![Deps][badge-deps]](#技术栈)
+[![License][badge-license]](LICENSE)
 [![Downloads][badge-downloads]][releases]
 
 [**↓ 下载 APK**][releases] &nbsp;·&nbsp; [更新日志](CHANGELOG.md) &nbsp;·&nbsp; [自己构建](#自己构建) &nbsp;·&nbsp; [常见问题](#常见问题)
@@ -69,22 +70,27 @@ flowchart LR
 | minSdk / targetSdk | 24 / 36 |
 | APK 体积 | 1.1 MB |
 | 权限 | `INTERNET` —— **仅用于回环**，不请求任何外部网络 |
-| 签名 | v1 + v2 + v3（`casio991.keystore`，不入库） |
+| 签名 | v1 + v2 + v3（`casio991.keystore` + `.keystore-pass`，均不入库） |
 | 依赖 | 零。工具链只用 Android SDK 自带的 `aapt2` / `d8` / `apksigner` / `zipalign` |
 
 **为什么要本地 HTTP 服务？** `file://` 协议下 `fetch()` 与 `WebAssembly.instantiateStreaming()` 会被同源策略拦住。`LocalServer` 在 `127.0.0.1` 上起一个随机端口的极简 HTTP 服务（只实现 GET/HEAD，405 其余方法），让 WebView 以同源 `http://` 方式加载 assets，从而绕开 CORS —— 90 行 Java，零第三方库。
 
 ## 自己构建
 
-需要 **macOS**（脚本用 `$HOME/Library/Android/sdk` 定位 SDK）+ **JDK 17+** + **Android SDK**（`build-tools;36.0.0`、`platforms;android-36`）。
+需要 **macOS / Linux**（默认从 `$HOME/Library/Android/sdk` 找 SDK，可用 `ANDROID_HOME` 覆盖）+ **JDK 17+** + **Android SDK**（`build-tools;36.0.0`、`platforms;android-36`）。
 
 ```bash
-./build.sh
+KS_PASS=你的口令 ./build.sh
 ```
 
 脚本依次执行：`javac --release 17` → `d8 --min-api 24` → `aapt2 compile/link` → 组装（base.apk + assets + classes.dex）→ `zipalign -f 4` → `apksigner`（v1/v2/v3），最后 `apksigner verify` 并打印 badging 信息自检。
 
-首次运行若没有 `casio991.keystore`，脚本会用 `keytool` 现生成一个 —— **请自行备份，`.gitignore` 已排除 `*.keystore`**。签名泄露意味着他人可以发布可覆盖安装的「更新」；自己构建时建议改写脚本里的 alias 与口令。
+**签名口令不硬编码在脚本里**，按顺序取：
+
+1. 环境变量 `KS_PASS`
+2. 根目录 `.keystore-pass`（首次生成 keystore 时自动写入随机口令，`chmod 600`，已 git 忽略）
+
+签名的意义在这儿很实在：**私钥泄露 = 别人能发布一个能覆盖安装的「更新」**。`.keystore` 与 `.keystore-pass` 一起备份、都不入库。
 
 ## 常见问题
 
@@ -101,16 +107,20 @@ Android 7.0 及以上，armeabi-v7a / arm64-v8a / x86_64 都行 —— 计算在
 `/data/data/com.anonusal.casio991/files/site` 与 WebView 的 DOM Storage。卸载即清空，重要数据请用悬浮工具栏的「导出记忆」。
 
 **安全软件报毒 / 报「未知来源」？**
-未上架任何应用商店，也没有代码签名证书背书，属正常提示。可自行核对源码，或用 `./build.sh` 从本仓库构建。
+未上架任何应用商店，也没有代码签名证书背书，属正常提示。可自行核对源码，或 `KS_PASS=你的口令 ./build.sh` 从本仓库构建一份。
 
 ## 版权与免责
 
-本项目为**独立打包作品，非 Casio 官方产品**，与卡西欧计算机株式会社无任何关联。计算器固件、机身设计与「CASIO」「ClassWiz」等商标归原权利人所有。
+本项目为**独立打包作品，非 Casio 官方产品**，与卡西欧计算机株式会社无任何关联。
 
-- 模拟内核：[CasioEmuNeo](https://github.com/qiufuyu123/CasioEmuNeo)（GPL-3.0），以编译后的 WASM 形式随包分发
-- 网页前端：[WENGENG-boop/fx991cnx-web](https://github.com/WENGENG-boop/fx991cnx-web)
+除固件镜像与商标外，本仓库的代码以 **[GPL-3.0](LICENSE)** 发布 —— 随包分发的模拟内核 [CasioEmuNeo](https://github.com/qiufuyu123/CasioEmuNeo) 本身就是 GPL-3.0，以编译后的 WASM 形式打包，对应源码见上游仓库；网页前端来自 [WENGENG-boop/fx991cnx-web](https://github.com/WENGENG-boop/fx991cnx-web)。
 
-**请仅作个人学习、研究与备份用途，勿用于商业分发。** 若权利人认为本仓库内容不妥，请联系删除。
+代价是固件的授权也跟着走：
+
+- `assets/site/model/rom.bin`（原机固件镜像）、机身设计与「CASIO」「ClassWiz」等商标**归卡西欧计算机株式会社所有**，不在本项目的 GPL 授权范围内
+- 固件与商标**不得用于任何商业用途**；本仓库整体仅供个人学习、研究与备份
+- 若权利人认为本仓库内容不妥，请联系删除
+
 
 <div align="center">
 <sub>Built by <a href="https://github.com/AnonUsAl">AnonUsAl</a> · 屿99捏 · QQ 3353739856</sub>
@@ -122,4 +132,5 @@ Android 7.0 及以上，armeabi-v7a / arm64-v8a / x86_64 都行 —— 计算在
 [badge-android]: https://img.shields.io/badge/Android-7.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white
 [badge-offline]: https://img.shields.io/badge/offline-100%25-22c55e?style=flat-square
 [badge-deps]: https://img.shields.io/badge/dependencies-0-blue?style=flat-square
+[badge-license]: https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square
 [badge-downloads]: https://img.shields.io/github/downloads/AnonUsAl/casio991-apk/total?style=flat-square&color=f97316

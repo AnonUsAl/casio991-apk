@@ -6,23 +6,41 @@ set -e
 # 用绝对路径绕开 shell 里 find->fd / ls->lsd 的 alias 干扰
 FIND=/usr/bin/find
 LS=/bin/ls
+TR=/usr/bin/tr
 
 PROJ="$(cd "$(dirname "$0")" && pwd)"
-SDK="$HOME/Library/Android/sdk"
-BT="$SDK/build-tools/36.0.0"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+BT="${BUILD_TOOLS:-$SDK/build-tools/36.0.0}"
 AJAR="$SDK/platforms/android-36/android.jar"
 KS="$PROJ/casio991.keystore"
-KS_ALIAS=casio991
-KS_PASS=casio991
+KS_ALIAS="${KS_ALIAS:-casio991}"
 
 cd "$PROJ"
 echo "==> 工程目录: $PROJ"
+echo "==> SDK: $SDK"
 
 # 校验工具
 for t in aapt2 d8 apksigner zipalign; do
   [ -x "$BT/$t" ] || { echo "缺少 $BT/$t"; exit 1; }
 done
 [ -f "$AJAR" ] || { echo "缺少 $AJAR"; exit 1; }
+
+# 签名口令：优先环境变量 KS_PASS，其次 .keystore-pass（已 git 忽略），都没有则首次生成随机口令
+# 不再把口令硬编码在脚本里 —— 签名泄露 = 他人可发布能覆盖安装的「更新」
+if [ -z "$KS_PASS" ] && [ -f "$PROJ/.keystore-pass" ]; then
+  KS_PASS="$(cat "$PROJ/.keystore-pass")"
+fi
+if [ -z "$KS_PASS" ]; then
+  if [ -f "$KS" ]; then
+    echo "已存在 keystore 但未提供口令。用法：KS_PASS=你的口令 ./build.sh"
+    exit 1
+  fi
+  KS_PASS="$("$TR" -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 24)"
+  printf '%s' "$KS_PASS" > "$PROJ/.keystore-pass"
+  chmod 600 "$PROJ/.keystore-pass"
+  echo "==> 已生成随机签名口令，保存于 $PROJ/.keystore-pass（务必备份，勿提交）"
+fi
+
 [ -f "$KS" ] || {
   echo "生成签名 keystore..."
   keytool -genkeypair -v -keystore "$KS" -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 \
